@@ -1,0 +1,27 @@
+# schema.yml - defines the sources, the tables dbt did not build itself
+# in this project, the raw tables loaded into Supabase by the Python pipeline (main.py), to be scheduled with GitHub Actions
+# version: 2 is required by dbt, it defines the schema file format version
+# sources: the bucket that holds all source definitions, only one sources: key per file
+# name: the name given to the bucket, used to reference it in the .sql files, like {{ source('raw', 'incident_details') }}
+# schema: the exact schema name in the database, so dbt knows where to find these tables
+# tables: the list of tables under that schema, any new raw table gets added here
+# tables in a different schema get their own entry under sources:, with their own name, schema and tables
+# a models: section can also go in this file for the tables dbt builds, listing only the model's name and the tests
+# for its columns, no schema needed, since dbt built them and already knows where they live
+
+version: 2
+
+sources:
+  - name: raw
+    schema: saferproducts_raw # the exact PostgreSQL schema name in Supabase
+    tables:
+
+      # the 8 raw tables loaded by main.py, truncated and reloaded on every run
+      - name: company_details 
+      - name: incident_details
+      - name: locales
+      - name: product_categories
+      - name: relationship_types
+      - name: severity_types
+      - name: sexes
+      - name: source_types

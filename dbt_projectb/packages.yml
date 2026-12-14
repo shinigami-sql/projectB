@@ -1,0 +1,9 @@
+# packages.yml - lists dbt packages to install
+# run dbt deps to install packages listed here, similar to pip install -r requirements.txt
+# dbt_utils is a package from dbt Labs that holds extra macros and tests dbt doesn't come with
+# macros are SQL functions written in jinja, called inside models like {{ dbt_utils.star() }}, compiled to SQL before execution
+# tests are data quality checks that run on tables with dbt test, such as dbt_utils.expression_is_true
+
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.0

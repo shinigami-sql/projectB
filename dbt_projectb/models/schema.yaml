@@ -25,3 +25,125 @@ sources:
       - name: severity_types
       - name: sexes
       - name: source_types
+
+
+# models: this section holds the data quality tests for the models dbt builds, here only the silver model, incident_details_enriched.
+# dbt test runs every test below against the built table and reports any row that breaks it.
+# every test is set to warn once in dbt_project.yml, since the source is the CPSC's and I don't control it,
+# if their data changes, I get a warning in the results instead of the whole pipeline failing.
+# the tests used here:
+# unique: no two rows share the same value in that column.
+# not_null: no row is missing a value in that column.
+# accepted_values: every value in the column must be one from the list, the lists come from the lookup tables,
+# or from my own CASE renames, like victim_relationship_to_reporter, since the test runs on silver, after the CASE.
+# dbt_utils.expression_is_true: a condition I write must be true on every row, like a complaint never being published before it was filed.
+# it comes from dbt_utils, a package from dbt Labs with extra tests and macros dbt doesn't have built in, installed with dbt deps.
+# on dbt 1.8, values: goes directly under accepted_values, newer versions nest it under arguments: instead.
+
+models:
+  - name: incident_details_enriched # silver layer model
+    columns:
+
+      # the key of every complaint, and the snapshot's unique_key, if it's ever null or repeated, nothing downstream can be trusted
+      - name: incident_report_id
+        data_tests:
+          - unique
+          - not_null
+
+      # the report number holds the date, a code and the ID together, so it should be unique and present just like the ID
+      - name: incident_report_number
+        data_tests:
+          - unique
+          - not_null
+
+      # the day the complaint was filed with the CPSC, every complaint has one
+      - name: incident_report_date
+        data_tests:
+          - not_null
+
+      # the day the complaint went public, a complaint is filed first and published 10 to 15 business days later,
+      # so the publication date must always be on or after the filing date, if it's earlier, the data is wrong.
+      # {{ column_name }} comes out empty when dbt reads this file, and dbt_utils puts the column name in front on its own
+      - name: incident_report_publication_date
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              expression: '{{ column_name }} >= incident_report_date'
+
+      # who reported the complaint, comes from the source_types lookup, a new or renamed value from the CPSC shows up as a warning
+      - name: source
+        data_tests:
+          - accepted_values:
+              values: ['Consumer', 'Government Referral (data from old system)', 'Other', 'Health Care Professional', 'Public Safety Entity', 'Other Clipping Service', 'Unspecified', 'Local Government Agency', 'Universal Clipping Service', 'State Government Agency', 'Online News Sources', 'Clips / News', 'Child Service Provider', 'Federal Government Agency', 'Medical Examiner and Coroner', 'NHTSA / FARS', 'Industry', 'Death Certificates', 'Section 102', 'Section 15 (b)', 'CPSC Staff']
+
+      # how bad the harm was, comes from the severity_types lookup
+      - name: severity
+        data_tests:
+          - accepted_values:
+              values: ['Unspecified', 'No Incident, No Injury', 'Incident, No Injury', 'Injury', 'Death', 'Level of care not known', 'No First Aid or Medical Attention Received', 'First Aid Received by Non-Medical Professional', 'Seen by Medical Professional', 'Emergency Department Treatment Received', 'Hospital Admission']
+
+      # the type of place where it happened, comes from the locales lookup
+      - name: incident_location
+        data_tests:
+          - accepted_values:
+              values: ['Farm/Ranch', 'Street or Highway', 'Other', 'Industrial', 'Mobile/Manufactured Home', 'Unspecified', 'Other Public Property/Office', 'School', 'Home/Apartment/Condominium', 'Place of Recreation or Sports']
+
+      # who the victim was to the person filing the report, these are my renamed values from the CASE in silver, not the raw ones
+      - name: victim_relationship_to_reporter
+        data_tests:
+          - accepted_values:
+              values: ['Unspecified', 'Self', 'Child', 'Parent', 'Spouse', 'Other Relative', 'Friend, Neighbor or Co-worker', 'Professional Relationship', 'No Relationship']
+
+      # comes from the sexes lookup
+      - name: victim_gender
+        data_tests:
+          - accepted_values:
+              values: ['Female', 'Male', 'Unknown']
+
+      # the yes/no answers from the complaint form, the only valid answers are true or false, empty answers are ignored by accepted_values
+      - name: user_still_has_product
+        data_tests:
+          - accepted_values:
+              values: ['true', 'false']
+      - name: product_damaged_before_incident
+        data_tests:
+          - accepted_values:
+              values: ['true', 'false']
+      - name: product_modified_before_incident
+        data_tests:
+          - accepted_values:
+              values: ['true', 'false']
+      - name: user_contacted_manufacturer
+        data_tests:
+          - accepted_values:
+              values: ['true', 'false']
+      - name: user_plans_to_contact_manufacturer
+        data_tests:
+          - accepted_values:
+              values: ['true', 'false']
+
+      # age in years, calculated in silver from months, an age can never be negative, 0 is valid since it means babies under a year old
+      - name: victim_age
+        data_tests:
+          - dbt_utils.expression_is_true:
+              expression: '{{ column_name }} >= 0'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

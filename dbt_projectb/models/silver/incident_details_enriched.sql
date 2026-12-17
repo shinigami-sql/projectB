@@ -33,11 +33,13 @@ product_modified_before_incident,
 user_contacted_manufacturer,
 user_plans_to_contact_manufacturer, 
 severity_type_public_name AS severity,
-CASE WHEN relationship_type_public_name = 'Unspecified' THEN 'Unspecified'
-WHEN relationship_type_public_name = 'Self' THEN 'Myself'
-WHEN relationship_type_public_name = 'My friend / Neighbor / Co-worker' THEN 'Friend'
+CASE WHEN relationship_type_public_name = 'Self' THEN 'Self'
+WHEN relationship_type_public_name = 'My Child' THEN 'Child'
+WHEN relationship_type_public_name = 'My Parent' THEN 'Parent'
+WHEN relationship_type_public_name = 'My Spouse' THEN 'Spouse'
+WHEN relationship_type_public_name = 'My friend / Neighbor / Co-worker' THEN 'Friend, Neighbor or Co-worker'
 WHEN relationship_type_public_name = 'My Client, Patient, Student, Etc. (professional relationship)' THEN 'Professional Relationship'
-ELSE relationship_type_public_name END AS affected_person,
+ELSE relationship_type_public_name END AS victim_relationship_to_reporter,
 sex_public_name AS victim_gender,
 ROUND(victim_age_in_months::INTEGER/12) AS victim_age
 FROM {{ref('incident_details_snapshot')}} as ids

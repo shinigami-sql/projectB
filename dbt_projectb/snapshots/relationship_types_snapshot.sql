@@ -21,7 +21,13 @@
 -- if the snapshot compared them, check_cols='all' would see a "change" on every row, every day, and fill the history with fake versions,
 -- so the snapshot only compares the real data columns, and a new version only shows up when the CPSC actually changes something.
 
+-- only rows with a relationship_type_id get into the snapshot, since it's the unique_key,
+-- a row without it can't be tracked, dbt has no way to match it to its versions on the next run.
+-- the source is the CPSC's, so I don't control it, but this way a bad row never reaches silver,
+-- every other column keeps its nulls, those are real data, like a relationship_type_id that has no relationship_type_public_name.
+
 SELECT {{ dbt_utils.star(from=source('raw', 'relationship_types'), except=['id', 'upload_timestamp']) }} 
 FROM {{ source('raw', 'relationship_types') }} -- takes everything from the raw relationship_types table, one of the sources dbt didn't build, the Python ETL loads it
+WHERE relationship_type_id IS NOT NULL 
 
 {% endsnapshot %} -- the snapshot block ends here

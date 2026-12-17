@@ -57,3 +57,14 @@ models:
 snapshots:
   projectb:
       +target_schema: saferproducts_snapshots
+
+# this section configures the data tests in this project, the ones defined in schema.yml.
+# projectb must match the project's name at the top of this file, same as in the models and snapshots sections.
+# +severity: warn applies to every test at once, so a failed test is reported as a warning instead of failing the whole run.
+# reason why: the source is the CPSC's, I don't control it, so if their data changes, I want to know about it
+# without breaking the pipeline, setting it here once means no test in schema.yml needs its own severity.
+
+data_tests:
+  projectb:
+    +severity: warn 
+

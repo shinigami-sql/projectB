@@ -107,7 +107,7 @@ All 8 use `strategy='check'` with `check_cols='all'`, creating a new version whe
 
 | Model | Description |
 |-------|-------------|
-| `incident_details_enriched` | Builds the current complaints from the snapshots, keeping only current versions (`dbt_valid_to IS NULL`). LEFT JOINs the 7 lookup snapshots to turn IDs into readable names, converts the OData dates and breaks them down into day of week, month, month number and year, casts the yes/no columns to boolean and converts the victim's age from months to years. |
+| `incident_details_enriched` | Builds the current complaints from the snapshots, keeping only current versions (`dbt_valid_to IS NULL`). LEFT JOINs the 7 lookup snapshots to turn IDs into readable names, converts the OData dates and breaks them down into day of week, week of year, month, month number and year, casts the yes/no columns to boolean and converts the victim's age from months to years. |
 | `complaint_hazards` | Matches every complaint description against the `hazard_keywords` seed as whole words, case-insensitive, with the `~*` regex operator. One row per complaint and hazard keyword it mentions. Complaints with no hazard words stay with a `NULL` hazard. |
 
 ### Gold layer

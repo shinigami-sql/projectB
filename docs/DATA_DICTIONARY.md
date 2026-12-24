@@ -4,7 +4,7 @@ How a complaint gets from being filed to being public, and why every number here
 
 ## raw (saferproducts_raw)
 
-8 tables loaded every Sunday by the ETL (`main.py`) from the SaferProducts API: `incident_details`, `company_details`, `source_types`, `severity_types`, `relationship_types`, `product_categories`, `locales` and `sexes`. The columns follow the CPSC's own fields, with these changes from the ETL:
+8 tables loaded every day by the ETL (`main.py`) from the SaferProducts API: `incident_details`, `company_details`, `source_types`, `severity_types`, `relationship_types`, `product_categories`, `locales` and `sexes`. The columns follow the CPSC's own fields, with these changes from the ETL:
 
 - Columns not used in this project were dropped.
 - Every column name was converted to snake_case.
@@ -38,7 +38,7 @@ One snapshot per raw table, keeping the history raw throws away on every truncat
 ### Notes
 
 - Strategy `check` with `check_cols='all'`: a new version is created whenever any column changes.
-- `id` and `upload_timestamp` are left out because they change on every load, and would create a fake new version every week.
+- `id` and `upload_timestamp` are left out because they change on every load, and would create a fake new version every day.
 - `invalidate_hard_deletes=True`: when a row disappears from the CPSC's data, its current version gets a date in `dbt_valid_to`. That's how `deleted_complaints` finds complaints the CPSC removed.
 - An edited complaint has one row with `dbt_valid_to` `NULL` plus older closed rows. A deleted one has only closed rows.
 
@@ -71,22 +71,26 @@ The cleaned version of the complaints, and the table most gold models read from.
 | `incident_report_date` | date | When the complaint was filed with the CPSC. | Any date |
 | `reported_day_of_week` | text | Day name of `incident_report_date`. | `Monday` to `Sunday` |
 | `reported_year` | integer | Year of `incident_report_date`. | e.g. `2026` |
+| `reported_week_of_year` | integer | Week number of `incident_report_date` inside its year. | 1 to 53 |
 | `reported_month` | text | Month name of `incident_report_date`. | `January` to `December` |
 | `reported_month_number` | integer | Month number of `incident_report_date`, for sorting. | 1 to 12 |
 | `incident_report_publication_date` | date | When the complaint was published on SaferProducts.gov. | Any date, on or after `incident_report_date` |
 | `published_day_of_week` | text | Day name of `incident_report_publication_date`. | `Monday` to `Sunday` |
 | `published_year` | integer | Year of `incident_report_publication_date`. | e.g. `2026` |
+| `published_week_of_year` | integer | Week number of `incident_report_publication_date` inside its year. | 1 to 53 |
 | `published_month` | text | Month name of `incident_report_publication_date`. | `January` to `December` |
 | `published_month_number` | integer | Month number of `incident_report_publication_date`, for sorting. | 1 to 12 |
 | `source` | text | How the complaint reached the CPSC. | `Consumer`, `Health Care Professional`, `Public Safety Entity`, `Child Service Provider`, `Medical Examiner and Coroner`, `Death Certificates`, `Local Government Agency`, `State Government Agency`, `Federal Government Agency`, `Government Referral (data from old system)`, `NHTSA / FARS`, `CPSC Staff`, `Industry`, `Section 102`, `Section 15 (b)`, `Clips / News`, `Online News Sources`, `Universal Clipping Service`, `Other Clipping Service`, `Other`, `Unspecified` |
 | `manufacturer_notification_date` | date | When the CPSC sent the complaint to the manufacturer. | Any date |
 | `manufacturer_notified_day_of_week` | text | Day name of `manufacturer_notification_date`. | `Monday` to `Sunday` |
 | `manufacturer_notified_year` | integer | Year of `manufacturer_notification_date`. | e.g. `2026` |
+| `manufacturer_notified_week_of_year` | integer | Week number of `manufacturer_notification_date` inside its year. | 1 to 53 |
 | `manufacturer_notified_month` | text | Month name of `manufacturer_notification_date`. | `January` to `December` |
 | `manufacturer_notified_month_number` | integer | Month number of `manufacturer_notification_date`, for sorting. | 1 to 12 |
 | `incident_date` | date | When the incident happened. | Any date |
 | `incident_day_of_week` | text | Day name of `incident_date`. | `Monday` to `Sunday` |
 | `incident_year` | integer | Year of `incident_date`. | e.g. `2026` |
+| `incident_week_of_year` | integer | Week number of `incident_date` inside its year. | 1 to 53 |
 | `incident_month` | text | Month name of `incident_date`. | `January` to `December` |
 | `incident_month_number` | integer | Month number of `incident_date`, for sorting. | 1 to 12 |
 | `incident_product_description` | text | The product as described by the reporter. | Free text |
@@ -101,12 +105,14 @@ The cleaned version of the complaints, and the table most gold models read from.
 | `product_manufactured_date` | date | When the product was made. | Any date, or `NULL` |
 | `manufactured_day_of_week` | text | Day name of `product_manufactured_date`. | `Monday` to `Sunday` |
 | `manufactured_year` | integer | Year of `product_manufactured_date`. | e.g. `2020` |
+| `manufactured_week_of_year` | integer | Week number of `product_manufactured_date` inside its year. | 1 to 53 |
 | `manufactured_month` | text | Month name of `product_manufactured_date`. | `January` to `December` |
 | `manufactured_month_number` | integer | Month number of `product_manufactured_date`, for sorting. | 1 to 12 |
 | `retail_company_name` | text | Where the product was bought. | Free text |
 | `product_purchased_date` | date | When the product was bought. | Any date, or `NULL` |
 | `purchased_day_of_week` | text | Day name of `product_purchased_date`. | `Monday` to `Sunday` |
 | `purchased_year` | integer | Year of `product_purchased_date`. | e.g. `2020` |
+| `purchased_week_of_year` | integer | Week number of `product_purchased_date` inside its year. | 1 to 53 |
 | `purchased_month` | text | Month name of `product_purchased_date`. | `January` to `December` |
 | `purchased_month_number` | integer | Month number of `product_purchased_date`, for sorting. | 1 to 12 |
 | `product_brand_name` | text | The product's brand. | Free text |
@@ -127,7 +133,8 @@ The cleaned version of the complaints, and the table most gold models read from.
 
 - The 7 lookups are LEFT JOINs with their `dbt_valid_to IS NULL` check inside the `ON`, so a complaint whose lookup value was removed by the CPSC stays, with that column `NULL`. Only the complaint's own `dbt_valid_to` can drop it.
 - `manufacturer_city`, `manufacturer_state` and `manufacturer_zipcode` come from `company_details`. When a complaint isn't linked to a company, they're `NULL`, even if `manufacturer_name` was typed in.
-- The `_year` and `_month_number` columns are cast to integer so they sort as numbers. The `_month_number` columns are there because month names sort alphabetically, April, August, December, so trends are ordered by year and month number.
+- The `_year`, `_week_of_year` and `_month_number` columns are cast to integer so they sort as numbers. The `_month_number` columns are there because month names sort alphabetically, April, August, December, so trends are ordered by year and month number.
+- The `_week_of_year` columns count weeks from January 1 (`'WW'`), so week 1 is January 1 to 7, and a week never crosses into another year. Paired with the `_year` column, each week is unique. Week 53 is only the last 1 or 2 days of December.
 - `victim_age` divides the months as whole numbers, so the decimals are cut off: 23 months becomes 1 year. That's how ages work, a 23-month-old is 1 year old until the second birthday.
 - `victim_relationship_to_reporter` shortens the CPSC's labels, like `My Child` to `Child`. Any label not in the CASE keeps its original name.
 

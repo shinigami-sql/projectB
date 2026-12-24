@@ -37,6 +37,8 @@ dbt_projectb/
 │       ├── complaints_by_source.sql
 │       ├── complaints_by_victim_gender.sql
 │       ├── complaints_by_victim_relationship.sql
+│       ├── complaints_by_week.sql
+│       ├── complaints_by_year.sql
 │       ├── days_incident_to_report.sql
 │       ├── days_to_publication.sql
 │       ├── deleted_complaints.sql
@@ -127,7 +129,9 @@ All 8 use `strategy='check'` with `check_cols='all'`, creating a new version whe
 | `victim_age_group_by_category` | How many complaints fall into each victim age group (0-4, 5-12, 13-17, 18-64, 65+) in each product category? |
 | `complaints_by_victim_gender` | How many complaints are there per victim gender? |
 | `complaints_by_victim_relationship` | Who were the victims to the people reporting, and how many complaints each? |
+| `complaints_by_week` | How many complaints were filed per week and year? |
 | `complaints_by_month` | How many complaints were filed per month and year? |
+| `complaints_by_year` | How many complaints were filed per year? |
 | `complaints_by_source` | How did the complaints reach the CPSC? |
 | `complaints_by_incident_location` | Where did the incidents happen? |
 | `days_incident_to_report` | On average, how many days pass between an incident and its report? |

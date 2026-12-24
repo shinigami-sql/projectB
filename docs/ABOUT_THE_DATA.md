@@ -2,8 +2,6 @@
 
 This document explains where the complaint data in this project comes from, how a complaint goes from being filed to being public, and what that means for anyone reading the data.
 
-The project pulls this data from the SaferProducts API, see [API_SOURCE.md](API_SOURCE.md) for how.
-
 ---
 
 ## Who's who
@@ -24,6 +22,7 @@ So filing on SaferProducts.gov = filing directly with the CPSC.
 - A complaint is **not proof** that a product is defective or dangerous. It's one person's report of what happened.
 - Manufacturers can respond to complaints, and their comments are published alongside them.
 - Complaints can be **corrected, added to, or deleted** after publication (see Scenario 3), and deleted complaints leave **no public trace**.
+- This project is **not affiliated with or endorsed by the CPSC**. It only uses the public data the CPSC publishes on SaferProducts.gov.
 
 Read every number in this project as **"what was reported,"** not **"what was proven."**
 

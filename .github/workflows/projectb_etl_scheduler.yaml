@@ -1,0 +1,38 @@
+# name of the workflow, shows up in GitHub Actions tab
+name: ProjectB CPSC ETL 
+
+# when to trigger the workflow
+on: 
+  schedule: 
+    - cron: '0 14 * * *' # every day at 2PM UTC (9AM EST)
+
+  # workflow_dispatch adds a manual trigger button in the GitHub Actions tab
+  # useful for testing without waiting for the cron schedule to fire
+  workflow_dispatch:  
+
+
+# defines the jobs to run
+jobs:
+  cpsc_etl: # job name, just an identifier
+    runs-on: ubuntu-24.04 # spins up a fresh Ubuntu virtual machine hosted by GitHub. Pinned to 24.04 because ubuntu-latest moves to Ubuntu 26 on Oct 19, 2026 and could break the Python package installs
+
+  # injects secrets as environment variable
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }} # Supabase session pooler connection string, ends with ?sslmode=require, used by load.py to load the raw tables
+      CHROME_USER_AGENT: ${{ secrets.CHROME_USER_AGENT }} # Chrome's User-Agent string, SaferProducts blocks the default python-requests one with a 403
+      SAFERPRODUCTS_BASE_API_URL: ${{ secrets.SAFERPRODUCTS_BASE_API_URL }} # base URL of the SaferProducts API, each table's name gets added to it
+      SAFERPRODUCTS_API_KEY: ${{ secrets.SAFERPRODUCTS_API_KEY }} # SaferProducts API key, sent as the username in basic auth with an empty password
+
+    steps:
+      - uses: actions/checkout@v4 # GitHub action at version 4 that clones the entire repository onto the VM
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install all Python packages
+        run: pip install -r requirements.txt # -r tells pip to read requirements.txt and install every package listed in it, like requests, pandas and SQLAlchemy, without -r pip would look for a package named requirements.txt
+
+      - name: Run the ETL
+        run: python3 main.py

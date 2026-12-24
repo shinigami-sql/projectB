@@ -68,3 +68,14 @@ data_tests:
   projectb:
     +severity: warn 
 
+
+# this section configures the seeds in this project, the CSV files I write by hand and keep in the seeds folder.
+# projectb must match the project's name at the top of this file, same as in the models, snapshots and data_tests sections.
+# +schema: saferproducts_seeds puts every seed table in its own schema, and the generate_schema_name macro keeps that exact name.
+# reason why: without it, the macro sends the seeds to public, and I want them in their own place,
+# since raw is the CPSC's data and the seeds are lists I made myself, like hazard_keywords, built from the words I found with analyses/common_words.sql.
+
+seeds:
+  projectb:
+    +schema: saferproducts_seeds
+

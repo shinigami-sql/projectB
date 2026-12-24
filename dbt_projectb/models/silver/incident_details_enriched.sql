@@ -8,10 +8,31 @@ SELECT incident_report_number, incident_report_id,
 -- to_timestamp turns the seconds into a timestamp, and ::DATE keeps only the date, same conversion for every date column below
 
 to_timestamp(substring(incident_report_date FROM '\d+')::BIGINT/1000)::DATE AS incident_report_date,
+TRIM(TO_CHAR(to_timestamp(substring(incident_report_date FROM '\d+')::BIGINT/1000), 'Day')) as reported_day_of_week,
+TO_CHAR(to_timestamp(substring(incident_report_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as reported_year,
+TRIM(TO_CHAR(to_timestamp(substring(incident_report_date FROM '\d+')::BIGINT/1000), 'Month')) as reported_month,
+TO_CHAR(to_timestamp(substring(incident_report_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as reported_month_number,
+
 to_timestamp(substring(incident_report_publication_date FROM '\d+')::BIGINT/1000)::DATE AS incident_report_publication_date,
+TRIM(TO_CHAR(to_timestamp(substring(incident_report_publication_date FROM '\d+')::BIGINT/1000), 'Day')) as published_day_of_week,
+TO_CHAR(to_timestamp(substring(incident_report_publication_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as published_year,
+TRIM(TO_CHAR(to_timestamp(substring(incident_report_publication_date FROM '\d+')::BIGINT/1000), 'Month')) as published_month,
+TO_CHAR(to_timestamp(substring(incident_report_publication_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as published_month_number,
+
 source_type_public_name AS source,
+
 to_timestamp(substring(manufacturer_notification_date FROM '\d+')::BIGINT/1000)::DATE AS manufacturer_notification_date,
+TRIM(TO_CHAR(to_timestamp(substring(manufacturer_notification_date FROM '\d+')::BIGINT/1000), 'Day')) as manufacturer_notified_day_of_week,
+TO_CHAR(to_timestamp(substring(manufacturer_notification_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as manufacturer_notified_year,
+TRIM(TO_CHAR(to_timestamp(substring(manufacturer_notification_date FROM '\d+')::BIGINT/1000), 'Month')) as manufacturer_notified_month,
+TO_CHAR(to_timestamp(substring(manufacturer_notification_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as manufacturer_notified_month_number,
+
 to_timestamp(substring(incident_date FROM '\d+')::BIGINT/1000)::DATE AS incident_date,
+TRIM(TO_CHAR(to_timestamp(substring(incident_date FROM '\d+')::BIGINT/1000), 'Day')) as incident_day_of_week,
+TO_CHAR(to_timestamp(substring(incident_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as incident_year,
+TRIM(TO_CHAR(to_timestamp(substring(incident_date FROM '\d+')::BIGINT/1000), 'Month')) as incident_month,
+TO_CHAR(to_timestamp(substring(incident_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as incident_month_number,
+
 incident_product_description,
 incident_description,
 company_comments_expanded,
@@ -21,17 +42,30 @@ product_manufacturer_name AS manufacturer_name,
 city_name as manufacturer_city,
 state_province as manufacturer_state,
 zip_code as manufacturer_zipcode, 
+
 to_timestamp(substring(product_manufactured_date FROM '\d+')::BIGINT/1000)::DATE AS product_manufactured_date,
+TRIM(TO_CHAR(to_timestamp(substring(product_manufactured_date FROM '\d+')::BIGINT/1000), 'Day')) AS manufactured_day_of_week,
+TO_CHAR(to_timestamp(substring(product_manufactured_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as manufactured_year,
+TRIM(TO_CHAR(to_timestamp(substring(product_manufactured_date FROM '\d+')::BIGINT/1000), 'Month')) as manufactured_month,
+TO_CHAR(to_timestamp(substring(product_manufactured_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as manufactured_month_number,
+
 product_retail_company_name AS retail_company_name,
+
 to_timestamp(substring(product_purchased_date FROM '\d+')::BIGINT/1000)::DATE AS product_purchased_date,
+TRIM(TO_CHAR(to_timestamp(substring(product_purchased_date FROM '\d+')::BIGINT/1000), 'Day')) as purchased_day_of_week,
+TO_CHAR(to_timestamp(substring(product_purchased_date FROM '\d+')::BIGINT/1000), 'YYYY')::INTEGER as purchased_year,
+TRIM(TO_CHAR(to_timestamp(substring(product_purchased_date FROM '\d+')::BIGINT/1000), 'Month')) as purchased_month,
+TO_CHAR(to_timestamp(substring(product_purchased_date FROM '\d+')::BIGINT/1000), 'MM')::INTEGER as purchased_month_number,
+
 product_brand_name,
 product_model_name,
 product_upc_code,
-user_still_has_product,
-product_damaged_before_incident,
-product_modified_before_incident,
-user_contacted_manufacturer,
-user_plans_to_contact_manufacturer, 
+user_still_has_product::BOOLEAN,
+product_damaged_before_incident::BOOLEAN,
+product_modified_before_incident::BOOLEAN,
+user_contacted_manufacturer::BOOLEAN,
+user_plans_to_contact_manufacturer::BOOLEAN,
+answer_explanation as reporter_manufacturer_communication, 
 severity_type_public_name AS severity,
 CASE WHEN relationship_type_public_name = 'Self' THEN 'Self'
 WHEN relationship_type_public_name = 'My Child' THEN 'Child'
@@ -41,7 +75,7 @@ WHEN relationship_type_public_name = 'My friend / Neighbor / Co-worker' THEN 'Fr
 WHEN relationship_type_public_name = 'My Client, Patient, Student, Etc. (professional relationship)' THEN 'Professional Relationship'
 ELSE relationship_type_public_name END AS victim_relationship_to_reporter,
 sex_public_name AS victim_gender,
-ROUND(victim_age_in_months::INTEGER/12) AS victim_age
+victim_age_in_months::INTEGER/12 AS victim_age
 FROM {{ref('incident_details_snapshot')}} as ids
 
 -- how SQL runs this query: it doesn't follow the order I wrote it in.
@@ -77,4 +111,3 @@ LEFT JOIN {{ref('relationship_types_snapshot')}} as rts on ids.relationship_type
 LEFT JOIN {{ref('sexes_snapshot')}} as ss on ids.victim_gender_id = ss.sex_id AND ss.dbt_valid_to IS NULL
 
 WHERE ids.dbt_valid_to IS NULL
-

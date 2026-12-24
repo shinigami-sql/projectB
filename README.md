@@ -2,9 +2,13 @@
 
 This is an educational project to practice Python and its libraries, exploring data engineering concepts by building a real pipeline from scratch on public data.
 
-The data comes from [SaferProducts.gov](https://www.saferproducts.gov), the Consumer Product Safety Commission's (CPSC) public database of consumer complaints about potentially dangerous products. It publishes thousands of public reports about products that injured people or put them at risk, but very little analysis is done on them. This project turns that raw data into insights about which brands and products draw the most complaints, and how manufacturers respond.
+The data comes from [SaferProducts.gov](https://www.saferproducts.gov), the Consumer Product Safety Commission's (CPSC) public database of consumer complaints about potentially dangerous products. It publishes thousands of public reports about products that injured people or put them at risk, but very little analysis is done on them. This project turns that raw data into insights about which brands and products draw the most complaints, which hazards show up the most, and how manufacturers respond.
+
+> **Disclaimer:** this is a personal portfolio project built for learning. It is not affiliated with or endorsed by the CPSC, and only uses the public data the CPSC publishes on SaferProducts.gov. Complaints are submitted by the public and not verified, so every number here means "what was reported", not "what was proven". See [`docs/ABOUT_THE_DATA.md`](docs/ABOUT_THE_DATA.md) for details.
 
 The pipeline pulls 8 tables from the SaferProducts API (OData v2) page by page — `IncidentDetails`, `CompanyDetails`, `SourceTypes`, `SeverityTypes`, `Locales`, `RelationshipTypes`, `Sexes` and `ProductCategories`. Each table is cleaned in Python, dropping unused columns, converting decimal ID columns back to whole numbers and renaming columns and tables to snake_case, then loaded into the `saferproducts_raw` schema on Supabase. Each load truncates the table and inserts the new data in a single transaction, so a failed table never stays half loaded. Every step is logged to a timestamped activity log.
+
+From there, dbt takes over: snapshots keep the history of every raw table (SCD Type 2), since raw is fully replaced on every load, so complaints the CPSC edits or deletes are never lost. Silver cleans the complaints and matches each description against a hand-built list of hazard words, and gold turns that into the final insights.
 
 ## How to run
 
@@ -23,11 +27,33 @@ python3 main.py  # macOS/Linux
 python main.py   # Windows
 ```
 
+**dbt** — needs a `projectb` profile in `~/.dbt/profiles.yml` pointing to the same database. Then, from inside `dbt_projectb/`:
+
+```bash
+dbt deps      # installs dbt_utils
+dbt seed      # loads hazard_keywords into saferproducts_seeds
+dbt snapshot  # records the history of every raw table into saferproducts_snapshots
+dbt run       # builds silver, then gold
+dbt test      # runs the data quality tests
+```
+
 ## Documentation
 
 - [`docs/ABOUT_THE_DATA.md`](docs/ABOUT_THE_DATA.md) — how a complaint goes from being filed to being public, and what that means for anyone reading the data
-- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) — every table and column, filled in once all the dbt models are finished
+- [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md) — every raw, snapshot, seed and silver table and its columns
+- [`dbt_projectb/README.md`](dbt_projectb/README.md) — the dbt project's structure, configuration, snapshots, seed and every model, with the question each gold model answers
 - [`table_schema_scripts/raw`](table_schema_scripts/raw) — the SQL scripts that create the 8 raw tables
+
+## dbt layers
+
+| Layer | Schema | What's in it |
+|-------|--------|--------------|
+| Snapshots | `saferproducts_snapshots` | 8 snapshots, one per raw table, strategy `check` with `invalidate_hard_deletes` |
+| Seeds | `saferproducts_seeds` | `hazard_keywords`, 115 hazard words in 20 hazards, picked with `analyses/common_words.sql` |
+| Silver | `saferproducts_silver` | `incident_details_enriched`, the current complaints with readable names and converted dates, and `complaint_hazards`, each complaint matched against the hazard words |
+| Gold | `saferproducts_gold` | 21 models: brand and retailer rankings, latest complaint per brand, manufacturer reply rates, complaints by state, category, month, source, location, victim age, gender and relationship, severity and product condition by category, product age, days to report and to publish, deleted and edited complaints, and hazards by brand and category |
+
+Tests run with `severity: warn`: the data is the CPSC's, not mine, so a change on their side shows up as a warning instead of breaking the pipeline.
 
 ## Libraries
 
@@ -36,6 +62,8 @@ python main.py   # Windows
 - SQLAlchemy
 - psycopg2
 - python-dotenv
+- dbt-core
+- dbt-postgres
 - logging (built-in)
 - os (built-in)
 - re (built-in)
@@ -45,39 +73,47 @@ python main.py   # Windows
 
 - PostgreSQL
 - Supabase
+- dbt
+- GitHub Actions
 
 ## GitHub Actions
 
-Not set up yet. Workflow files will be located in `.github/workflows/`.
+Workflow files are located in `.github/workflows/`. Both run once a day: the CPSC publishes new complaints every business day, and a daily snapshot means only a complaint published and deleted within the same day can slip past `deleted_complaints`, without pulling the whole API more often than needed.
 
-- Daily pipeline workflow — will run `main.py`, pulling every table from the API and loading it into Supabase
-- dbt workflow — will run `dbt snapshot`, `dbt run` and `dbt test` after each pipeline run
+- **ProjectB CPSC ETL** — runs every day at 2PM UTC (9AM EST). Runs `main.py`, pulling every table from the API and loading it into Supabase
+- **dbt workflow** — runs every day at 4PM UTC (11AM EST), 2 hours after the ETL. Runs `dbt deps`, `dbt seed`, `dbt snapshot`, `dbt run` and `dbt test`
+
+Both can also be triggered manually from the Actions tab. When triggering by hand, run the ETL first, then dbt.
 
 ### Required secrets
 
-Both workflows will require the following repository secrets set in GitHub Settings → Secrets and variables → Actions. The Supabase session pooler connection string must be used instead of the direct connection — GitHub Actions only supports IPv4 and the direct connection is IPv6 only on the free tier.
+Both workflows require the following repository secrets set in GitHub Settings → Secrets and variables → Actions. The Supabase session pooler connection string must be used instead of the direct connection — GitHub Actions only supports IPv4 and the direct connection is IPv6 only on the free tier.
 
-For security, this project forces every connection to Supabase to be encrypted with SSL, the `DATABASE_URL` secret ends with `?sslmode=require`. Supabase doesn't require it, but with it the connection fails instead of falling back to unencrypted. Locally the project runs against a PostgreSQL database on `localhost`, so the local `.env` doesn't use `sslmode=require`, since the data never leaves the computer and there's nothing to encrypt.
+For security, this project forces every connection to Supabase to be encrypted with SSL, the `DATABASE_URL` secret ends with `?sslmode=require`, and the dbt profile sets `sslmode: require`. Supabase doesn't require it, but with it the connection fails instead of falling back to unencrypted. Locally the project runs against a PostgreSQL database on `localhost`, so the local `.env` doesn't use `sslmode=require`, since the data never leaves the computer and there's nothing to encrypt.
 
 | Secret | Used in | Description |
 |--------|---------|-------------|
-| `CHROME_USER_AGENT` | Daily pipeline workflow | Chrome's User-Agent string |
-| `SAFERPRODUCTS_BASE_API_URL` | Daily pipeline workflow | SaferProducts API base URL |
-| `SAFERPRODUCTS_API_KEY` | Daily pipeline workflow | SaferProducts API key |
-| `DATABASE_URL` | Daily pipeline workflow | Full Supabase session pooler connection string |
+| `CHROME_USER_AGENT` | ETL workflow | Chrome's User-Agent string |
+| `SAFERPRODUCTS_BASE_API_URL` | ETL workflow | SaferProducts API base URL |
+| `SAFERPRODUCTS_API_KEY` | ETL workflow | SaferProducts API key |
+| `DATABASE_URL` | ETL workflow | Full Supabase session pooler connection string |
+| `DB_HOST` | dbt workflow | Supabase session pooler host, used in the dbt profile |
+| `DB_USER` | dbt workflow | Supabase database user, used in the dbt profile |
+| `DB_PASSWORD` | dbt workflow | Supabase database password, used in the dbt profile |
 
 ### dbt version note
 
-dbt isn't set up yet. Version details will be added here once the dbt layer is built.
+dbt-core 1.8.7 and dbt-postgres 1.8.2, both locally and on GitHub Actions. The adapter's version must match dbt-core's first two numbers, 1.8. On 1.8, snapshots use `+target_schema` and `invalidate_hard_deletes=True`. Newer versions replace them with `+schema` and `hard_deletes`.
 
 ## What's new?
 
-- Switched from the SaferProducts zip export to the SaferProducts API, pulling 8 tables page by page
-- Added transform step that drops unused columns, converts decimal ID columns to Int64 and renames columns and tables to snake_case
-- Added load step that truncates and inserts each table into `saferproducts_raw` on Supabase in a single transaction with SQLAlchemy
-- Fixed the page count in the extraction logs, so a failed pull names the exact page that broke
-- Moved `ABOUT_THE_DATA.md` and `DATA_DICTIONARY.md` into `docs/`
+- Built the dbt layer: 8 snapshots (SCD Type 2), 2 silver models and 21 gold models, with data quality tests
+- Added the `hazard_keywords` seed, picked from the most common words in the complaint descriptions with `analyses/common_words.sql`, and `complaint_hazards`, which matches every description against it as whole words
+- Added `deleted_complaints` and `edited_complaints`, built from the snapshots, to catch complaints the CPSC changes or removes, since deleted complaints leave no public trace
+- Added the daily ETL and dbt workflows with GitHub Actions
+- Filled in `DATA_DICTIONARY.md` and added the dbt project's own README
+- Added a disclaimer: the project isn't affiliated with or endorsed by the CPSC
 
 ## What's next?
 
-projectB is in progress. The extract, transform and load steps are operational, raw data lands on Supabase on every run. Next comes the dbt layer — snapshots of every raw table (SCD Type 2) to keep the history of complaints that get corrected or deleted, since the raw tables are fully replaced on every run, then silver and gold models with data quality tests. After that, a daily schedule with GitHub Actions, the first insights (brands ranked by number of complaints, most recent complaint per brand, manufacturer replies vs. total complaints and complaints grouped by product category), a possible public site reporting all of them, and more.
+projectB is close to complete. The extract, transform and load steps run daily, and dbt builds the snapshots, silver and gold models after every load. Next comes a public site on GitHub Pages reporting the gold insights, updated by the daily workflow, and more.

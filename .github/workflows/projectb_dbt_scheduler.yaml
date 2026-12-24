@@ -1,0 +1,100 @@
+# name of the workflow, shows up in Github Actions tab
+name: projectB dbt Scheduler
+
+# when to trigger the workflow
+on:
+  schedule:
+    # cron format: minute - hour - day of month - month - day of week
+    # runs once a day at 4:00 PM UTC, 11:00 AM in New York in winter, 12:00 PM in summer with daylight saving,
+    # daily because the CPSC publishes new complaints every business day, and a daily snapshot means only a complaint
+    # published and deleted within the same day can slip past deleted_complaints,
+    # set 3 hours after the ETL workflow (every day at 1:00 PM UTC), so dbt always snapshots and transforms the freshest raw load
+    - cron: '0 16 * * *' # every day at 4PM UTC (11AM EST)
+ 
+  # workflow_dispatch adds a manual trigger button in the GitHub Actions tab
+  # useful for testing without waiting for the cron schedule to fire 
+  workflow_dispatch: 
+
+# defines the job to run
+jobs:
+  dbt_scheduler: # job name, just an identifier
+    runs-on: ubuntu-24.04 # spins up a fresh Ubuntu virtual machine hosted by GitHub. Pinned to 24.04 because ubuntu-latest moves to Ubuntu 26 on Oct 19, 2026 and could break the dbt install
+    # injects DATABASE_URL secret as environment variable, available before any steps run
+    env:
+      DATABASE_URL: ${{secrets.DATABASE_URL}}
+    
+    steps:
+      - uses: actions/checkout@v4 # GitHub action at version 4 that clones the entire repository onto the VM
+
+      - name: Set up python # installs Python 3.10, required since dbt-postgres is a Python package
+        uses: actions/setup-python@v5 # GitHub action at version 5 that installs Python on the VM, 3.10 to match the project's venv
+        with:
+          python-version: '3.10'
+
+      # dbt needs profiles.yml to connect to the database before any command runs (deps, snapshot, run, test), without it they fail
+      # locally, dbt init created it once in my home folder, at /Users/ernestomanuel/.dbt/profiles.yml, outside the repo since it holds the password,
+      # so cloning the repo doesn't bring it, and the VM starts empty on every run, it's the "first time" every time
+      # dbt init isn't needed here, the project itself already comes from the cloned repo, only the profile is missing
+      # dbt looks for the profile in the user's home folder, ~/.dbt/, on the VM the Linux user is runner, so that's /home/runner/.dbt/
+      # mkdir -p creates the hidden .dbt directory on the VM, since it doesn't exist yet
+      # cat > creates profiles.yml and writes into it, > overwrites the file if it already exists
+      # << 'EOF' (heredoc) keeps writing everything below into the file until the closing EOF line
+      # credentials are pulled from GitHub secrets, nothing sensitive is stored in the codebase
+      # sslmode: require forces the connection to Supabase to be encrypted
+      # run: | is a multi-line block in YAML, like """ """ in Python, every indented line below it is a command of this step,
+      # the block ends where the indentation drops, at the next step, while EOF only ends the file's content      
+
+      - name: Create dbt profile
+        run: |
+
+          mkdir -p /home/runner/.dbt
+
+          # cat > /home/runner/.dbt/profiles.yml << 'EOF' reads in three parts:
+          # << 'EOF' feeds cat every line below as its input, up to the closing EOF line,
+          # cat prints what it's fed, and > takes what cat prints and writes it into profiles.yml instead of the screen,
+          # > overwrites the file if it already exists, >> would append instead
+
+          cat > /home/runner/.dbt/profiles.yml << 'EOF'
+          projectb:
+            outputs:
+              dev:
+                type: postgres
+                host: ${{ secrets.DB_HOST }}
+                user: ${{ secrets.DB_USER }}
+                password: ${{ secrets.DB_PASSWORD }}
+                port: 5432
+                dbname: postgres
+                schema: public
+                threads: 4 # 4 workers build up to 4 models or snapshots at once, the 8 snapshots don't depend on each other, so they finish faster, matches the local profile
+                sslmode: require
+            target: dev
+          EOF
+
+       # dbt-core is the engine, it runs dbt's commands and decides the syntax, 1.8.7 is pinned because dbt 2.0's binary fails to download on Ubuntu
+       # dbt-postgres is the adapter that lets dbt talk to PostgreSQL, it uses psycopg2 underneath, which follows the DBAPI rulebook,
+       # its version must match dbt-core's first two numbers, 1.8
+       # --no-build-isolation builds with the runner's own tools instead of downloading fresh ones from PyPI	
+       
+      - name: Install dbt # installs dbt-core, the engine, and dbt-postgres, the adapter
+        run: pip install dbt-postgres==1.8.2 dbt-core==1.8.7 --no-build-isolation
+
+      # working-directory runs the command from inside dbt_projectb/, where dbt_project.yml lives, dbt only works from the project's folder
+      - name: Install dbt dependencies # installs packages listed in packages.yml such as dbt_utils, into dbt_packages/
+        run: dbt deps
+        working-directory: dbt_projectb
+
+      - name: Load the seeds # loads the CSVs in seeds/ such as hazard_keywords into saferproducts_seeds, before dbt run since silver joins to them
+        run: dbt seed
+        working-directory: dbt_projectb
+
+      - name: Create dbt snapshots # compares raw with the 8 snapshots, closes changed or deleted rows and adds the new versions (SCD Type 2)
+        run: dbt snapshot
+        working-directory: dbt_projectb
+
+      - name: Run dbt transformations # runs all dbt models in dependency order, silver first then gold
+        run: dbt run
+        working-directory: dbt_projectb
+
+      - name: Run dbt quality tests # runs all data quality tests defined in schema.yml, all set to warn so a failed test doesn't fail the run
+        run: dbt test
+        working-directory: dbt_projectb

@@ -43,6 +43,7 @@ dbt_projectb/
 │       ├── edited_complaints.sql
 │       ├── hazard_keywords_by_brand.sql
 │       ├── hazard_keywords_by_category.sql
+│       ├── manufacturer_count.sql
 │       ├── manufacturer_reply_rate.sql
 │       ├── product_age_at_incident.sql
 │       ├── product_condition_by_category.sql
@@ -116,6 +117,7 @@ All 8 use `strategy='check'` with `check_cols='all'`, creating a new version whe
 | `brand_complaint_rank` | Which brands have the most complaints? Uses the `RANK()` window function. |
 | `brand_latest_complaint` | What is the most recent complaint for each brand? Uses the `ROW_NUMBER()` window function. |
 | `retailer_complaint_rank` | Which retailers sold the products with the most complaints? Uses the `RANK()` window function. |
+| `manufacturer_count` | How many different manufacturers show up in the complaints? Counted by name as typed, so spelling variants of one company count separately. |
 | `manufacturer_reply_rate` | How many complaints did each manufacturer receive, how many did they reply to, and what percentage is that? |
 | `complaints_by_manufacturer_state` | How many complaints are there per manufacturer state? |
 | `complaints_by_product_category` | How many complaints are there per product category? |

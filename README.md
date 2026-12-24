@@ -51,7 +51,7 @@ dbt test      # runs the data quality tests
 | Snapshots | `saferproducts_snapshots` | 8 snapshots, one per raw table, strategy `check` with `invalidate_hard_deletes` |
 | Seeds | `saferproducts_seeds` | `hazard_keywords`, 115 hazard words in 20 hazards, picked with `analyses/common_words.sql` |
 | Silver | `saferproducts_silver` | `incident_details_enriched`, the current complaints with readable names and converted dates, and `complaint_hazards`, each complaint matched against the hazard words |
-| Gold | `saferproducts_gold` | 21 models: brand and retailer rankings, latest complaint per brand, manufacturer reply rates, complaints by state, category, month, source, location, victim age, gender and relationship, severity and product condition by category, product age, days to report and to publish, deleted and edited complaints, and hazards by brand and category |
+| Gold | `saferproducts_gold` | 22 models: brand and retailer rankings, latest complaint per brand, manufacturer count and reply rates, complaints by state, category, month, source, location, victim age, gender and relationship, severity and product condition by category, product age, days to report and to publish, deleted and edited complaints, and hazards by brand and category |
 
 Tests run with `severity: warn`: the data is the CPSC's, not mine, so a change on their side shows up as a warning instead of breaking the pipeline.
 
@@ -107,9 +107,10 @@ dbt-core 1.8.7 and dbt-postgres 1.8.2, both locally and on GitHub Actions. The a
 
 ## What's new?
 
-- Built the dbt layer: 8 snapshots (SCD Type 2), 2 silver models and 21 gold models, with data quality tests
+- Built the dbt layer: 8 snapshots (SCD Type 2), 2 silver models and 22 gold models, with data quality tests
 - Added the `hazard_keywords` seed, picked from the most common words in the complaint descriptions with `analyses/common_words.sql`, and `complaint_hazards`, which matches every description against it as whole words
 - Added `deleted_complaints` and `edited_complaints`, built from the snapshots, to catch complaints the CPSC changes or removes, since deleted complaints leave no public trace
+- Added `manufacturer_count`, the number of different manufacturers named in the complaints
 - Added the daily ETL and dbt workflows with GitHub Actions
 - Filled in `DATA_DICTIONARY.md` and added the dbt project's own README
 - Added a disclaimer: the project isn't affiliated with or endorsed by the CPSC

@@ -1,5 +1,8 @@
 -- materialized='table', dbt drops and rebuilds it on every run so it always matches the current complaints and the current seed
-{{config(materialized='table')}}
+-- pre_hook runs SQL right before dbt builds this model. Supabase cancels any query that runs over 2 minutes,
+-- and matching every complaint against every keyword takes longer than that, reason why I raise the limit to 10 minutes here.
+-- SET LOCAL only lasts until this model's transaction ends, so every other model keeps the normal 2 minute limit.
+{{config(materialized='table', pre_hook="SET LOCAL statement_timeout = '10min'")}}
 
 -- one row per complaint and hazard keyword it mentions, so the gold models can count hazards by brand and by category.
 -- it reads from incident_details_enriched, which already has only the current complaints, and from the hazard_keywords seed,

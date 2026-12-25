@@ -80,7 +80,7 @@ Tests run with `severity: warn`: the data is the CPSC's, not mine, so a change o
 
 Workflow files are located in `.github/workflows/`. Both run once a day: the CPSC publishes new complaints every business day, and a daily snapshot means only a complaint published and deleted within the same day can slip past `deleted_complaints`, without pulling the whole API more often than needed.
 
-- **ProjectB CPSC ETL** — runs every day at 2PM UTC (9AM EST). Runs `main.py`, pulling every table from the API and loading it into Supabase
+- **ProjectB SaferProducts ETL** — runs every day at 2PM UTC (9AM EST). Runs `main.py`, pulling every table from the API and loading it into Supabase
 - **dbt workflow** — runs every day at 4PM UTC (11AM EST), 2 hours after the ETL. Runs `dbt deps`, `dbt seed`, `dbt snapshot`, `dbt run` and `dbt test`
 
 Both can also be triggered manually from the Actions tab. When triggering by hand, run the ETL first, then dbt.

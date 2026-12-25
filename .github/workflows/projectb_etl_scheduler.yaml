@@ -1,5 +1,5 @@
 # name of the workflow, shows up in GitHub Actions tab
-name: ProjectB CPSC ETL 
+name: ProjectB SaferProducts ETL 
 
 # when to trigger the workflow
 on: 

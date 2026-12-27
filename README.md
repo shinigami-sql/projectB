@@ -57,7 +57,7 @@ python3 -m http.server
 
 ## Dashboard
 
-`dashboard_data/index.html` is a single page that loads `gold_dashboard.json` and builds every box from it. It shows the key numbers, reports per week, month or year, the top 10 brands, retailers, hazards and manufacturers, the victims, a map of manufacturer states, and the reports the CPSC edited or removed. It's made for computer screens: on screens narrower than 900px it shows a notice instead.
+`dashboard_data/index.html` is a single page that loads `gold_dashboard.json` and builds every box from it. It shows the key numbers, reports per week, month or year, the top 10 brands, retailers, hazards and manufacturers, the victims, a map of manufacturer states, and every report the CPSC edited or removed. It's made for computer screens: on screens narrower than 900px it shows a notice instead.
 
 `gold_dashboard.json` is in `.gitignore`, since the workflow creates a fresh one on every run.
 
@@ -105,18 +105,19 @@ Tests run with `severity: warn`: the data is the CPSC's, not mine, so a change o
 
 ## GitHub Actions
 
-Workflow files are located in `.github/workflows/`. Both run once a day: the CPSC publishes new complaints every business day, and a daily snapshot means only a complaint published and deleted within the same day can slip past `deleted_complaints`, without pulling the whole API more often than needed.
+Workflow files are located in `.github/workflows/`. All three run once a day: the CPSC publishes new complaints every business day, and a daily snapshot means only a complaint published and deleted within the same day can slip past `deleted_complaints`, without pulling the whole API more often than needed.
 
 - **ProjectB SaferProducts ETL** — runs every day at 2PM UTC (9AM EST). Runs `main.py`, pulling every table from the API and loading it into Supabase
-- **dbt workflow** — runs every day at 4PM UTC (11AM EST), 2 hours after the ETL. Runs `dbt deps`, `dbt seed`, `dbt snapshot`, `dbt run` and `dbt test`, then `export_gold.py`, and deploys `dashboard_data/` to GitHub Pages, so the dashboard updates with the new data
+- **dbt workflow** — runs every day at 4PM UTC (11AM EST), 2 hours after the ETL. Runs `dbt deps`, `dbt seed`, `dbt snapshot`, `dbt run` and `dbt test`
+- **ProjectB Dashboard Load** — runs every day at 5PM UTC (12PM EST), 1 hour after dbt. Runs `export_gold.py`, then deploys `dashboard_data/` to GitHub Pages, so the dashboard updates with the new data
 
-Both can also be triggered manually from the Actions tab. When triggering by hand, run the ETL first, then dbt.
+All three can also be triggered manually from the Actions tab. When triggering by hand, run them in order: the ETL, then dbt, then the dashboard load.
 
 GitHub Pages is set to deploy from GitHub Actions in Settings → Pages → Source. Each run deploys a fresh copy of the page and its JSON, replacing the one before.
 
 ### Required secrets
 
-Both workflows require the following repository secrets set in GitHub Settings → Secrets and variables → Actions. The Supabase session pooler connection string must be used instead of the direct connection — GitHub Actions only supports IPv4 and the direct connection is IPv6 only on the free tier.
+The workflows require the following repository secrets set in GitHub Settings → Secrets and variables → Actions. The Supabase session pooler connection string must be used instead of the direct connection — GitHub Actions only supports IPv4 and the direct connection is IPv6 only on the free tier.
 
 For security, this project forces every connection to Supabase to be encrypted with SSL, the `DATABASE_URL` secret ends with `?sslmode=require`, and the dbt profile sets `sslmode: require`. Supabase doesn't require it, but with it the connection fails instead of falling back to unencrypted. Locally the project runs against a PostgreSQL database on `localhost`, so the local `.env` doesn't use `sslmode=require`, since the data never leaves the computer and there's nothing to encrypt.
 
@@ -125,7 +126,7 @@ For security, this project forces every connection to Supabase to be encrypted w
 | `CHROME_USER_AGENT` | ETL workflow | Chrome's User-Agent string |
 | `SAFERPRODUCTS_BASE_API_URL` | ETL workflow | SaferProducts API base URL |
 | `SAFERPRODUCTS_API_KEY` | ETL workflow | SaferProducts API key |
-| `DATABASE_URL` | ETL workflow and dbt workflow | Full Supabase session pooler connection string, used by `main.py` and `export_gold.py` |
+| `DATABASE_URL` | ETL workflow and dashboard load workflow | Full Supabase session pooler connection string, used by `main.py` and `export_gold.py` |
 | `DB_HOST` | dbt workflow | Supabase session pooler host, used in the dbt profile |
 | `DB_USER` | dbt workflow | Supabase database user, used in the dbt profile |
 | `DB_PASSWORD` | dbt workflow | Supabase database password, used in the dbt profile |
@@ -138,7 +139,7 @@ dbt-core 1.8.7 and dbt-postgres 1.8.2, both locally and on GitHub Actions. The a
 
 - Added `export_gold.py`, which reads all 24 gold tables into `dashboard_data/gold_dashboard.json`, turning empty values into `null` and dates and decimals into text so the file is valid JSON
 - Added the dashboard, `dashboard_data/index.html`, a single page built from the gold tables
-- The dbt workflow now runs the export and deploys the dashboard to GitHub Pages after every run
+- Added the ProjectB Dashboard Load workflow, which runs the export and deploys the dashboard to GitHub Pages every day
 - Built the dbt layer: 8 snapshots (SCD Type 2), 2 silver models and 24 gold models, with data quality tests
 - Added the `hazard_keywords` seed, picked from the most common words in the complaint descriptions with `analyses/common_words.sql`, and `complaint_hazards`, which matches every description against it as whole words
 - Added `deleted_complaints` and `edited_complaints`, built from the snapshots, to catch complaints the CPSC changes or removes, since deleted complaints leave no public trace
@@ -150,4 +151,4 @@ dbt-core 1.8.7 and dbt-postgres 1.8.2, both locally and on GitHub Actions. The a
 
 ## What's next?
 
-projectB is complete. The extract, transform and load steps run daily, dbt builds the snapshots, silver and gold models after every load, and the dashboard updates itself with the new data. Possible improvements: a seed to merge retailer names typed different ways, like Amazon and Amazon.com.
+projectB is complete. The extract, transform and load steps run daily, dbt builds the snapshots, silver and gold models after every load, and the dashboard updates itself with the new data.

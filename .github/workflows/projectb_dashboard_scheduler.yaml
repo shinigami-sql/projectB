@@ -1,0 +1,62 @@
+# name of the workflow, shows up in GitHub Actions tab
+name: ProjectB Dashboard Load
+
+# when to trigger the workflow
+on:
+  schedule:
+    - cron: '0 17 * * *' # every day at 5PM UTC (12PM EST), 1 hour after the dbt workflow, so the gold tables are already rebuilt
+
+  # workflow_dispatch adds a manual trigger button in the GitHub Actions tab
+  # useful for testing without waiting for the cron schedule to fire
+  workflow_dispatch:
+
+# GitHub Pages needs these to publish the site: pages to deploy it, id-token to prove the deploy comes from this repo, contents to read the repo
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# if a run is still deploying when the next one starts, the next one waits instead of both deploying at the same time
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# defines the jobs to run
+jobs:
+  dashboard_load: # job name, just an identifier
+    runs-on: ubuntu-24.04 # spins up a fresh Ubuntu virtual machine hosted by GitHub. Pinned to 24.04 because ubuntu-latest moves to Ubuntu 26 on Oct 19, 2026 and could break the Python package installs
+
+    # Pages deploys into an environment called github-pages, url is the site's address once it's live
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    # injects secrets as environment variable
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }} # Supabase session pooler connection string, ends with ?sslmode=require, used by export_gold.py to read the gold tables
+
+    steps:
+      - uses: actions/checkout@v4 # GitHub action at version 4 that clones the entire repository onto the VM, index.html included
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install all Python packages
+        run: pip install -r requirements.txt # -r tells pip to read requirements.txt and install every package listed in it, like pandas and SQLAlchemy, without -r pip would look for a package named requirements.txt
+
+      - name: Run the gold export
+        run: python3 export_gold.py # reads every gold table and writes dashboard_data/gold_dashboard.json next to index.html
+
+      - name: Set up GitHub Pages
+        uses: actions/configure-pages@v5 # reads the repo's Pages settings so the deploy knows where to publish
+
+      - name: Upload the dashboard
+        uses: actions/upload-pages-artifact@v3 # packs the folder up for Pages
+        with:
+          path: dashboard_data # only this folder goes on the site: index.html and gold_dashboard.json
+
+      - name: Deploy to GitHub Pages
+        id: deployment # lets the environment above read the site's address from this step
+        uses: actions/deploy-pages@v4 # publishes the packed folder, replacing yesterday's site

@@ -222,3 +222,4 @@ safer_products_zipfiles/
 .DS_Store
 safer_products_zipfiles/
 commits.txt
+dashboard_data/gold_dashboard.json
